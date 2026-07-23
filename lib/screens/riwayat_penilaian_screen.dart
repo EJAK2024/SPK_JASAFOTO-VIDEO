@@ -65,7 +65,9 @@ class _RiwayatPenilaianScreenState extends State<RiwayatPenilaianScreen> {
                       TextButton(
                         onPressed: () async {
                           await LocalDatabase.clearRiwayatPenilaian();
-                          Navigator.pop(context);
+                          if (mounted) {
+                            Navigator.pop(context);
+                          }
                           _loadRiwayat();
                         },
                         child: const Text('Hapus', style: TextStyle(color: Colors.red)),
@@ -123,7 +125,6 @@ class _RiwayatPenilaianScreenState extends State<RiwayatPenilaianScreen> {
   Widget _buildRiwayatCard(Map<String, String> riwayat) {
     final ranking = int.tryParse(riwayat['ranking'] ?? '0') ?? 0;
     final skorAkhir = double.tryParse(riwayat['skorAkhir'] ?? '0') ?? 0;
-    final totalJasa = int.tryParse(riwayat['totalJasa'] ?? '0') ?? 0;
     final timestamp = riwayat['timestamp'] ?? '';
     final namaKriteriaMap = Map<String, String>.from(
       jsonDecode(riwayat['namaKriteriaMap'] ?? '{}'),

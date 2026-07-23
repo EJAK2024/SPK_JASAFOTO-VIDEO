@@ -376,7 +376,7 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
               onTap: () {
                 Navigator.pop(context);
                 setState(() {
-                  _fotoProfil = 'assets/images/logo.png';
+                  _fotoProfil = 'assets/images/logo spk memory.jpg';
                 });
               },
             ),
@@ -386,7 +386,7 @@ class _EditProfilScreenState extends State<EditProfilScreen> {
               onTap: () {
                 Navigator.pop(context);
                 setState(() {
-                  _fotoProfil = 'assets/images/logo.png';
+                  _fotoProfil = 'assets/images/logo spk memory.jpg';
                 });
               },
             ),

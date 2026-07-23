@@ -1,5 +1,9 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../models/jasa_model.dart';
+import '../models/kriteria_model.dart';
+import '../models/penilaian_model.dart';
+import 'mock_data.dart';
 
 class LocalDatabase {
   static SharedPreferences? _prefs;
@@ -11,8 +15,9 @@ class LocalDatabase {
 
   static SharedPreferences get prefs => _prefs!;
 
-  // ==================== EMAIL DATABASE ====================
+  // ==================== SEED DEFAULT DATA ====================
   static Future<void> _seedDefaultData() async {
+    // Seed accounts
     if (!_prefs!.containsKey('registered_emails')) {
       final defaultEmails = [
         {
@@ -32,8 +37,33 @@ class LocalDatabase {
       ];
       await _prefs!.setString('registered_emails', jsonEncode(defaultEmails));
     }
+
+    // Seed kriteria
+    if (!_prefs!.containsKey('kriteria_list')) {
+      final kriteria = MockData.getKriteria();
+      final data = kriteria.map((k) => k.toJson()).toList();
+      await _prefs!.setString('kriteria_list', jsonEncode(data));
+    }
+
+    // Seed jasa
+    if (!_prefs!.containsKey('jasa_list')) {
+      final jasa = MockData.getJasa();
+      final data = jasa.map((j) => j.toJson()).toList();
+      await _prefs!.setString('jasa_list', jsonEncode(data));
+    }
+
+    // Seed penilaian
+    if (!_prefs!.containsKey('penilaian_data')) {
+      final penilaianMap = MockData.getPenilaian();
+      final data = <String, dynamic>{};
+      for (var entry in penilaianMap.entries) {
+        data[entry.key.toString()] = entry.value.map((p) => p.toJson()).toList();
+      }
+      await _prefs!.setString('penilaian_data', jsonEncode(data));
+    }
   }
 
+  // ==================== EMAIL DATABASE ====================
   static Future<List<Map<String, String>>> getAllEmails() async {
     final data = _prefs!.getString('registered_emails') ?? '[]';
     final List list = jsonDecode(data);
@@ -103,7 +133,6 @@ class LocalDatabase {
     required String role,
     String fotoProfil = '',
   }) async {
-    // Update in registered_emails
     final emails = await getAllEmails();
     for (var i = 0; i < emails.length; i++) {
       if (emails[i]['email'] == email) {
@@ -115,7 +144,6 @@ class LocalDatabase {
     }
     await _prefs!.setString('registered_emails', jsonEncode(emails));
 
-    // Update current session
     await saveCurrentUser(
       email: email,
       nama: nama,
@@ -184,5 +212,147 @@ class LocalDatabase {
 
   static Future<void> clearRiwayatPenilaian() async {
     await _prefs!.remove('riwayat_penilaian');
+  }
+
+  // ==================== KRITERIA CRUD ====================
+  static Future<List<Kriteria>> getKriteria() async {
+    final data = _prefs!.getString('kriteria_list') ?? '[]';
+    final List list = jsonDecode(data);
+    return list.map((e) => Kriteria.fromJson(e)).toList();
+  }
+
+  static Future<Kriteria?> getKriteriaById(int id) async {
+    final list = await getKriteria();
+    try {
+      return list.firstWhere((k) => k.id == id);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> addKriteria(Kriteria kriteria) async {
+    final list = await getKriteria();
+    final maxId = list.isEmpty ? 0 : list.map((k) => k.id ?? 0).reduce((a, b) => a > b ? a : b);
+    final newKriteria = Kriteria(
+      id: maxId + 1,
+      namaKriteria: kriteria.namaKriteria,
+      deskripsi: kriteria.deskripsi,
+      tipe: kriteria.tipe,
+      bobotDefault: kriteria.bobotDefault,
+    );
+    list.add(newKriteria);
+    await _prefs!.setString('kriteria_list', jsonEncode(list.map((k) => k.toJson()).toList()));
+  }
+
+  static Future<void> updateKriteria(Kriteria kriteria) async {
+    final list = await getKriteria();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id == kriteria.id) {
+        list[i] = kriteria;
+        break;
+      }
+    }
+    await _prefs!.setString('kriteria_list', jsonEncode(list.map((k) => k.toJson()).toList()));
+  }
+
+  static Future<void> deleteKriteria(int id) async {
+    final list = await getKriteria();
+    list.removeWhere((k) => k.id == id);
+    await _prefs!.setString('kriteria_list', jsonEncode(list.map((k) => k.toJson()).toList()));
+    // Reset semua penilaian karena kriteria berubah
+    await resetPenilaian();
+  }
+
+  // ==================== JASA CRUD ====================
+  static Future<List<Jasa>> getJasa() async {
+    final data = _prefs!.getString('jasa_list') ?? '[]';
+    final List list = jsonDecode(data);
+    return list.map((e) => Jasa.fromJson(e)).toList();
+  }
+
+  static Future<Jasa?> getJasaById(int id) async {
+    final list = await getJasa();
+    try {
+      return list.firstWhere((j) => j.id == id);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> addJasa(Jasa jasa) async {
+    final list = await getJasa();
+    final maxId = list.isEmpty ? 0 : list.map((j) => j.id ?? 0).reduce((a, b) => a > b ? a : b);
+    final newJasa = Jasa(
+      id: maxId + 1,
+      namaJasa: jasa.namaJasa,
+      deskripsi: jasa.deskripsi,
+      fotoCover: jasa.fotoCover,
+      alamat: jasa.alamat,
+      latitude: jasa.latitude,
+      longitude: jasa.longitude,
+      noHp: jasa.noHp,
+      email: jasa.email,
+      website: jasa.website,
+      jamOperasional: jasa.jamOperasional,
+      avgRating: jasa.avgRating ?? 0.0,
+      totalReview: jasa.totalReview ?? 0,
+      distance: jasa.distance ?? 0.0,
+    );
+    list.add(newJasa);
+    await _prefs!.setString('jasa_list', jsonEncode(list.map((j) => j.toJson()).toList()));
+  }
+
+  static Future<void> updateJasa(Jasa jasa) async {
+    final list = await getJasa();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id == jasa.id) {
+        list[i] = jasa;
+        break;
+      }
+    }
+    await _prefs!.setString('jasa_list', jsonEncode(list.map((j) => j.toJson()).toList()));
+  }
+
+  static Future<void> deleteJasa(int id) async {
+    final list = await getJasa();
+    list.removeWhere((j) => j.id == id);
+    await _prefs!.setString('jasa_list', jsonEncode(list.map((j) => j.toJson()).toList()));
+    // Hapus penilaian terkait jasa ini
+    await _hapusPenilaianByJasaId(id);
+  }
+
+  static Future<void> _hapusPenilaianByJasaId(int jasaId) async {
+    final data = _prefs!.getString('penilaian_data');
+    if (data == null) return;
+    final Map<String, dynamic> map = jsonDecode(data);
+    map.remove(jasaId.toString());
+    await _prefs!.setString('penilaian_data', jsonEncode(map));
+  }
+
+  // ==================== PENILAIAN CRUD ====================
+  static Future<void> resetPenilaian() async {
+    await _prefs!.remove('penilaian_data');
+  }
+
+  static Future<Map<int, List<Penilaian>>> getPenilaianPerJasa() async {
+    final data = _prefs!.getString('penilaian_data');
+    if (data == null) return {};
+    final Map<String, dynamic> map = jsonDecode(data);
+    final result = <int, List<Penilaian>>{};
+    for (var entry in map.entries) {
+      final jasaId = int.parse(entry.key);
+      final list = (entry.value as List).map((e) => Penilaian.fromJson(e)).toList();
+      result[jasaId] = list;
+    }
+    return result;
+  }
+
+  static Future<void> addPenilaian(List<Penilaian> penilaianList) async {
+    if (penilaianList.isEmpty) return;
+    final jasaId = penilaianList.first.jasaId;
+    final data = _prefs!.getString('penilaian_data');
+    final Map<String, dynamic> map = data != null ? jsonDecode(data) : {};
+    map[jasaId.toString()] = penilaianList.map((p) => p.toJson()).toList();
+    await _prefs!.setString('penilaian_data', jsonEncode(map));
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'home_screen.dart';
+import '../services/local_database.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -26,20 +27,52 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
-  void _register() {
+  Future<void> _register() async {
     if (_formKey.currentState!.validate()) {
       final nama = _namaController.text.trim();
       final email = _emailController.text.trim();
+      final password = _passwordController.text;
 
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (context) => HomeScreen(
-            userNama: nama,
-            userEmail: email,
-          ),
-        ),
+      // Check if email already registered
+      final isRegistered = await LocalDatabase.isEmailRegistered(email);
+      if (isRegistered) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Email sudah terdaftar, silakan login'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+        return;
+      }
+
+      // Register new account
+      await LocalDatabase.registerEmail(
+        email: email,
+        password: password,
+        nama: nama,
+        role: 'user',
       );
+
+      // Save session
+      await LocalDatabase.saveCurrentUser(
+        email: email,
+        nama: nama,
+        role: 'user',
+      );
+
+      if (mounted) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => HomeScreen(
+              userNama: nama,
+              userEmail: email,
+            ),
+          ),
+        );
+      }
     }
   }
 

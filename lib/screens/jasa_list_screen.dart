@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/jasa_model.dart';
-import '../services/mock_data.dart';
+import '../services/local_database.dart';
 import 'jasa_detail_screen.dart';
 
 class JasaListScreen extends StatefulWidget {
@@ -13,12 +13,36 @@ class JasaListScreen extends StatefulWidget {
 class _JasaListScreenState extends State<JasaListScreen> {
   String _selectedFilter = 'Semua';
   final List<String> _filters = ['Semua', 'Foto', 'Video', 'Terdekat', 'Termurah'];
-  late List<Jasa> _jasaList;
+  List<Jasa> _jasaList = [];
+  bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
-    _jasaList = MockData.getJasa();
+    _loadJasa();
+  }
+
+  Future<void> _loadJasa() async {
+    final list = await LocalDatabase.getJasa();
+    setState(() {
+      _jasaList = list;
+      _isLoading = false;
+    });
+  }
+
+  List<Jasa> get _filteredJasa {
+    switch (_selectedFilter) {
+      case 'Terdekat':
+        final sorted = List<Jasa>.from(_jasaList);
+        sorted.sort((a, b) => (a.distance ?? 999).compareTo(b.distance ?? 999));
+        return sorted;
+      case 'Termurah':
+        final sorted = List<Jasa>.from(_jasaList);
+        sorted.sort((a, b) => (a.avgRating ?? 0).compareTo(b.avgRating ?? 0));
+        return sorted;
+      default:
+        return _jasaList;
+    }
   }
 
   @override
@@ -26,7 +50,6 @@ class _JasaListScreenState extends State<JasaListScreen> {
     return SafeArea(
       child: Column(
         children: [
-          // Header
           Container(
             padding: const EdgeInsets.all(20),
             child: Row(
@@ -61,7 +84,6 @@ class _JasaListScreenState extends State<JasaListScreen> {
               ],
             ),
           ),
-          // Filter Chips
           SizedBox(
             height: 50,
             child: ListView.builder(
@@ -86,25 +108,43 @@ class _JasaListScreenState extends State<JasaListScreen> {
                       color: isSelected ? Colors.white : Colors.grey[600],
                     ),
                     checkmarkColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(20),
-                    ),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                   ),
                 );
               },
             ),
           ),
           const SizedBox(height: 10),
-          // Jasa List
           Expanded(
-            child: ListView.builder(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              itemCount: _jasaList.length,
-              itemBuilder: (context, index) {
-                final jasa = _jasaList[index];
-                return _buildJasaCard(jasa);
-              },
-            ),
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : _filteredJasa.isEmpty
+                    ? Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.store, size: 80, color: Colors.grey[300]),
+                            const SizedBox(height: 16),
+                            Text(
+                              'Belum ada jasa',
+                              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.grey[500]),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Tambahkan jasa melalui menu Kelola Jasa',
+                              style: TextStyle(color: Colors.grey[400]),
+                            ),
+                          ],
+                        ),
+                      )
+                    : ListView.builder(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        itemCount: _filteredJasa.length,
+                        itemBuilder: (context, index) {
+                          final jasa = _filteredJasa[index];
+                          return _buildJasaCard(jasa);
+                        },
+                      ),
           ),
         ],
       ),
@@ -116,9 +156,7 @@ class _JasaListScreenState extends State<JasaListScreen> {
       onTap: () {
         Navigator.push(
           context,
-          MaterialPageRoute(
-            builder: (context) => JasaDetailScreen(jasa: jasa),
-          ),
+          MaterialPageRoute(builder: (context) => JasaDetailScreen(jasa: jasa)),
         );
       },
       child: Container(
@@ -138,7 +176,6 @@ class _JasaListScreenState extends State<JasaListScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Image Placeholder
             Container(
               height: 150,
               width: double.infinity,
@@ -152,32 +189,21 @@ class _JasaListScreenState extends State<JasaListScreen> {
                 borderRadius: BorderRadius.circular(12),
               ),
               child: const Center(
-                child: Icon(
-                  Icons.camera_alt,
-                  size: 50,
-                  color: Colors.white,
-                ),
+                child: Icon(Icons.camera_alt, size: 50, color: Colors.white),
               ),
             ),
             const SizedBox(height: 12),
-            // Info
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Expanded(
                   child: Text(
                     jasa.namaJasa,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
                     color: Colors.amber.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(8),
@@ -188,10 +214,7 @@ class _JasaListScreenState extends State<JasaListScreen> {
                       const SizedBox(width: 4),
                       Text(
                         jasa.avgRating.toString(),
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                        ),
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                       ),
                     ],
                   ),
@@ -199,7 +222,6 @@ class _JasaListScreenState extends State<JasaListScreen> {
               ],
             ),
             const SizedBox(height: 8),
-            // Rating & Review
             Row(
               children: [
                 Icon(Icons.person, color: Colors.grey[400], size: 16),
@@ -218,7 +240,6 @@ class _JasaListScreenState extends State<JasaListScreen> {
               ],
             ),
             const SizedBox(height: 8),
-            // Address
             Row(
               children: [
                 Icon(Icons.place, color: Colors.grey[400], size: 16),

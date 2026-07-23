@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../models/jasa_model.dart';
 import '../models/kriteria_model.dart';
-import '../services/mock_data.dart';
+import '../models/penilaian_model.dart';
+import '../services/local_database.dart';
+import '../utils/saw_calculation.dart';
 import 'hasil_screen.dart';
 
 class PenilaianScreen extends StatefulWidget {
@@ -14,26 +16,32 @@ class PenilaianScreen extends StatefulWidget {
 }
 
 class _PenilaianScreenState extends State<PenilaianScreen> {
-  late List<Kriteria> _kriteriaList;
+  List<Kriteria> _kriteriaList = [];
   late Map<int, double> _nilaiMap;
   late Map<int, double> _bobotMap;
+  bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
-    _kriteriaList = MockData.getKriteria();
     _nilaiMap = {};
     _bobotMap = {};
-
-    // Inisialisasi nilai default
-    for (var kriteria in _kriteriaList) {
-      _nilaiMap[kriteria.id!] = 5.0; // Default nilai 5
-      _bobotMap[kriteria.id!] = kriteria.bobotDefault;
-    }
+    _loadData();
   }
 
-  void _simpanDanHitung() {
-    // Validasi: pastikan semua kriteria sudah dinilai
+  Future<void> _loadData() async {
+    final kriteriaList = await LocalDatabase.getKriteria();
+    setState(() {
+      _kriteriaList = kriteriaList;
+      for (var kriteria in _kriteriaList) {
+        _nilaiMap[kriteria.id!] = 5.0;
+        _bobotMap[kriteria.id!] = kriteria.bobotDefault;
+      }
+      _isLoading = false;
+    });
+  }
+
+  bool _simpanDanHitung() {
     bool allRated = true;
     for (var kriteria in _kriteriaList) {
       if (_nilaiMap[kriteria.id!] == null || _nilaiMap[kriteria.id!] == 0) {
@@ -49,29 +57,100 @@ class _PenilaianScreenState extends State<PenilaianScreen> {
           backgroundColor: Colors.red,
         ),
       );
-      return;
+      return false;
     }
 
-    // Simpan penilaian (simulasi)
-    // Dalam aplikasi nyata, ini akan disimpan ke database
+    final allKriteria = _kriteriaList;
+    final bobotMap = <int, double>{};
+    for (var k in allKriteria) {
+      bobotMap[k.id!] = k.bobotDefault;
+    }
 
-    // Hitung SAW
-    // Redirect ke halaman hasil
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (context) => const HasilScreen()),
+    final jasaId = widget.jasa.id!;
+
+    final newPenilaianList = _nilaiMap.entries.map((entry) {
+      return Penilaian(
+        userId: 1,
+        jasaId: jasaId,
+        kriteriaId: entry.key,
+        nilai: entry.value,
+      );
+    }).toList();
+
+    LocalDatabase.addPenilaian(newPenilaianList);
+
+    final hasilList = SAWCalculation.hitungRanking(
+      penilaianPerJasa: {
+        jasaId: newPenilaianList,
+      },
+      listKriteria: allKriteria,
+      bobotMap: bobotMap,
+      userId: 1,
     );
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Penilaian berhasil disimpan!'),
-        backgroundColor: Color(0xFF6C63FF),
-      ),
+    final skorAkhir = hasilList.isNotEmpty ? hasilList.first.skorAkhir : 0.0;
+    final ranking = hasilList.isNotEmpty ? hasilList.first.ranking ?? 1 : 1;
+
+    final namaKriteriaMap = <String, String>{};
+    for (var k in _kriteriaList) {
+      namaKriteriaMap[k.id.toString()] = k.namaKriteria;
+    }
+
+    LocalDatabase.addRiwayatPenilaian(
+      jasaId: jasaId,
+      namaJasa: widget.jasa.namaJasa,
+      nilaiPerKriteria: _nilaiMap,
+      namaKriteriaMap: namaKriteriaMap,
+      skorAkhir: skorAkhir,
+      ranking: ranking,
+      totalJasa: 1,
     );
+
+    return true;
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_isLoading) {
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('Beri Penilaian'),
+          backgroundColor: const Color(0xFF6C63FF),
+          foregroundColor: Colors.white,
+        ),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (_kriteriaList.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('Beri Penilaian'),
+          backgroundColor: const Color(0xFF6C63FF),
+          foregroundColor: Colors.white,
+        ),
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.rule, size: 80, color: Colors.grey[300]),
+              const SizedBox(height: 16),
+              Text(
+                'Belum ada kriteria',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.grey[500]),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Tambahkan kriteria terlebih dahulu di menu Kelola Kriteria',
+                style: TextStyle(color: Colors.grey[400]),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Beri Penilaian'),
@@ -83,7 +162,6 @@ class _PenilaianScreenState extends State<PenilaianScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Jasa Info
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
@@ -99,10 +177,7 @@ class _PenilaianScreenState extends State<PenilaianScreen> {
                       color: const Color(0xFF6C63FF),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(
-                      Icons.camera_alt,
-                      color: Colors.white,
-                    ),
+                    child: const Icon(Icons.camera_alt, color: Colors.white),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -111,17 +186,11 @@ class _PenilaianScreenState extends State<PenilaianScreen> {
                       children: [
                         Text(
                           widget.jasa.namaJasa,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                          ),
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                         ),
                         Text(
                           widget.jasa.alamat,
-                          style: TextStyle(
-                            color: Colors.grey[600],
-                            fontSize: 12,
-                          ),
+                          style: TextStyle(color: Colors.grey[600], fontSize: 12),
                         ),
                       ],
                     ),
@@ -130,7 +199,6 @@ class _PenilaianScreenState extends State<PenilaianScreen> {
               ),
             ),
             const SizedBox(height: 24),
-            // Instructions
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
@@ -151,10 +219,8 @@ class _PenilaianScreenState extends State<PenilaianScreen> {
               ),
             ),
             const SizedBox(height: 20),
-            // Kriteria List
             ..._kriteriaList.map((kriteria) => _buildKriteriaSlider(kriteria)),
             const SizedBox(height: 24),
-            // Total Bobot
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
@@ -164,43 +230,43 @@ class _PenilaianScreenState extends State<PenilaianScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
-                    'Total Bobot:',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                  const Text('Total Bobot:', style: TextStyle(fontWeight: FontWeight.bold)),
                   Text(
                     '${(_bobotMap.values.fold(0.0, (sum, val) => sum + val) * 100).toInt()}%',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF6C63FF),
-                    ),
+                    style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF6C63FF)),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 20),
-            // Save Button
             SizedBox(
               width: double.infinity,
               height: 50,
               child: ElevatedButton(
-                onPressed: _simpanDanHitung,
+                onPressed: () {
+                  final success = _simpanDanHitung();
+                  if (success) {
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(builder: (context) => const HasilScreen()),
+                    );
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Penilaian berhasil disimpan!'),
+                        backgroundColor: Color(0xFF6C63FF),
+                      ),
+                    );
+                  }
+                },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF6C63FF),
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   elevation: 3,
                 ),
                 child: const Text(
                   'Simpan & Hitung',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                 ),
               ),
             ),
@@ -233,10 +299,7 @@ class _PenilaianScreenState extends State<PenilaianScreen> {
             children: [
               Text(
                 kriteria.namaKriteria,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                ),
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -246,10 +309,7 @@ class _PenilaianScreenState extends State<PenilaianScreen> {
                 ),
                 child: Text(
                   '${_nilaiMap[kriteria.id!]?.toInt() ?? 5}',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF6C63FF),
-                  ),
+                  style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF6C63FF)),
                 ),
               ),
             ],
@@ -257,10 +317,7 @@ class _PenilaianScreenState extends State<PenilaianScreen> {
           const SizedBox(height: 4),
           Text(
             kriteria.deskripsi ?? '',
-            style: TextStyle(
-              color: Colors.grey[600],
-              fontSize: 12,
-            ),
+            style: TextStyle(color: Colors.grey[600], fontSize: 12),
           ),
           const SizedBox(height: 8),
           SliderTheme(

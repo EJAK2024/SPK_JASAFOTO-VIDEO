@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'jasa_list_screen.dart';
+import 'kategori_screen.dart';
 import 'hasil_screen.dart';
 import 'profil_screen.dart';
+import 'kelola_kriteria_screen.dart';
+import 'kelola_jasa_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final String userNama;
@@ -196,6 +199,35 @@ class DashboardTab extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 30),
+            // Kelola Data
+            const Text(
+              'Kelola Data',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                _buildKelolaCard(
+                  context,
+                  Icons.rule,
+                  'Kelola Kriteria',
+                  'Tambah, edit, hapus kriteria SAW',
+                  const Color(0xFF6C63FF),
+                ),
+                const SizedBox(width: 12),
+                _buildKelolaCard(
+                  context,
+                  Icons.store,
+                  'Kelola Jasa',
+                  'Tambah, edit, hapus jasa foto/video',
+                  const Color(0xFFFF6B6B),
+                ),
+              ],
+            ),
+            const SizedBox(height: 30),
             // Rekomendasi
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -256,24 +288,51 @@ class DashboardTab extends StatelessWidget {
         onTap: () {
           Navigator.push(
             context,
-            MaterialPageRoute(builder: (context) => const JasaListScreen()),
+            MaterialPageRoute(
+              builder: (context) => KategoriScreen(
+                kategoriNama: title,
+                kategoriIcon: icon,
+                kategoriColor: color,
+              ),
+            ),
           );
         },
         child: Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 12),
           decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: color.withValues(alpha: 0.3)),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                color,
+                color.withValues(alpha: 0.7),
+              ],
+            ),
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: color.withValues(alpha: 0.3),
+                blurRadius: 8,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
           child: Column(
             children: [
-              Icon(icon, color: color, size: 30),
-              const SizedBox(height: 8),
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, color: Colors.white, size: 26),
+              ),
+              const SizedBox(height: 10),
               Text(
                 title,
-                style: TextStyle(
-                  color: color,
+                style: const TextStyle(
+                  color: Colors.white,
                   fontWeight: FontWeight.w600,
                   fontSize: 12,
                 ),
@@ -364,6 +423,71 @@ class DashboardTab extends StatelessWidget {
           ),
           const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
         ],
+      ),
+    );
+  }
+
+  Widget _buildKelolaCard(
+    BuildContext context,
+    IconData icon,
+    String title,
+    String subtitle,
+    Color color,
+  ) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: () {
+          if (title == 'Kelola Kriteria') {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const KelolaKriteriaScreen()),
+            );
+          } else {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const KelolaJasaScreen()),
+            );
+          }
+        },
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: color.withValues(alpha: 0.2)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, color: color, size: 22),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                title,
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                  color: color,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                subtitle,
+                style: TextStyle(
+                  color: Colors.grey[600],
+                  fontSize: 11,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

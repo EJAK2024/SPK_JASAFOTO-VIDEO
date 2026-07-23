@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'register_screen.dart';
 import 'home_screen.dart';
-import '../services/mock_data.dart';
+import '../services/local_database.dart';
+import '../widgets/memorylens_logo.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -23,31 +24,43 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _login() {
+  Future<void> _login() async {
     if (_formKey.currentState!.validate()) {
       final email = _emailController.text.trim();
       final password = _passwordController.text;
 
-      final user = MockData.akun[email];
-      if (user == null || user['password'] != password) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Email atau password salah'),
-            backgroundColor: Colors.red,
-          ),
-        );
+      final account = await LocalDatabase.getAccountByEmail(email);
+      if (account == null || account['password'] != password) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Email atau password salah'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
         return;
       }
 
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (context) => HomeScreen(
-            userNama: user['nama']!,
-            userEmail: email,
-          ),
-        ),
+      // Save session
+      await LocalDatabase.saveCurrentUser(
+        email: email,
+        nama: account['nama'] ?? '',
+        role: account['role'] ?? 'user',
+        fotoProfil: account['fotoProfil'] ?? '',
       );
+
+      if (mounted) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => HomeScreen(
+              userNama: account['nama']!,
+              userEmail: email,
+            ),
+          ),
+        );
+      }
     }
   }
 
@@ -67,19 +80,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 Center(
                   child: Column(
                     children: [
-                      Container(
-                        width: 80,
-                        height: 80,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF6C63FF),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: const Icon(
-                          Icons.camera_alt,
-                          size: 40,
-                          color: Colors.white,
-                        ),
-                      ),
+                      const MemoryLensLogo(size: 80, showShadow: false),
                       const SizedBox(height: 16),
                       const Text(
                         'MemoryLens_',
@@ -174,9 +175,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton(
-                    onPressed: () {
-                      // TODO: Implement forgot password
-                    },
+                    onPressed: () {},
                     child: const Text('Lupa Password?'),
                   ),
                 ),
